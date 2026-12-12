@@ -6,7 +6,8 @@ import { useMemo, useState } from "react";
 import { Modal, Pressable, View } from "react-native";
 import { ClienteSheet } from "@/components/ClienteSheet";
 import { Cobro, cobroInicial, tasaDe, Total, type EstadoCobro } from "@/components/Cobro";
-import { Boton, Campo, Foto, Hoja, Lista, Pantalla, Progreso, Redondo, T, Tarjeta } from "@/components/ui";
+import { Boton, Campo, Foto, Hoja, Lista, Paginacion, Pantalla, Progreso, Redondo, T, Tarjeta } from "@/components/ui";
+import { usePaginas } from "@/lib/paginar";
 import { useStore } from "@/lib/store";
 import { C, F } from "@/lib/tema";
 import { abrirWhatsApp } from "@/lib/whatsapp";
@@ -29,6 +30,11 @@ export default function FichaCliente() {
   const deuda = useMemo(() => fiadosDe(datos, hoy).find((f) => f.cliente.trim().toLowerCase() === clave), [datos, hoy, clave]);
   const compras = useMemo(() => datos.ventas.filter((v) => v.cliente.trim().toLowerCase() === clave).sort((a, b) => b.fecha.localeCompare(a.fecha)), [datos, clave]);
   const volver = () => (router.canGoBack() ? router.back() : router.replace("/fiados"));
+  const fiadas = useMemo(() => (deuda ? deuda.ventas : []), [deuda]);
+  const otras = useMemo(() => compras.filter((v) => !fiadas.includes(v)), [compras, fiadas]);
+  const pagAbonos = usePaginas(deuda?.abonos ?? [], 6, clave);
+  const pagFiadas = usePaginas(fiadas, 8, clave);
+  const pagOtras = usePaginas(otras, 8, clave);
 
   if (!ficha) return <Pantalla><Redondo icono="chevron-back" onPress={volver} etiqueta="Volver" /><T>No encontré a {nombre}.</T></Pantalla>;
   const c = ficha.cliente;
@@ -37,8 +43,6 @@ export default function FichaCliente() {
   const primera = compras[compras.length - 1]?.fecha;
   const piezas = compras.reduce((t, v) => t + Math.max(0, v.cantidad), 0);
   const tono = deuda ? tonoDeuda(deuda) : { fondo: C.sageT, color: C.sageD };
-  const fiadas = deuda ? deuda.ventas : [];
-  const otras = compras.filter((v) => !fiadas.includes(v)).slice(0, 12);
 
   const guardarAbono = async () => {
     setGuardando(true);
@@ -127,7 +131,7 @@ export default function FichaCliente() {
             {deuda.abonos.length > 0 ? (
               <>
                 <T style={{ fontFamily: F.bold, fontSize: 15, color: C.olive, marginLeft: 8 }}>Abonos</T>
-                <Lista filas={deuda.abonos} clave={(a) => a.id} sangria={44} fila={(a) => (
+                <Lista filas={pagAbonos.items} clave={(a) => a.id} sangria={44} fila={(a) => (
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 14 }}>
                     <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: C.gold }} />
                     <View style={{ flex: 1 }}>
@@ -138,6 +142,7 @@ export default function FichaCliente() {
                     <T style={{ fontFamily: F.bold, fontSize: 15, color: C.olive }}>{fmtUsd(a.monto)}</T>
                   </View>
                 )} />
+                <Paginacion p={pagAbonos} nombre="abonos" subir={false} />
               </>
             ) : null}
 
@@ -145,14 +150,16 @@ export default function FichaCliente() {
               <T style={{ fontFamily: F.bold, fontSize: 15, color: C.olive }}>Se llevó fiado desde el {fmtCorta(deuda.desde)}</T>
               <T style={{ fontSize: 12, color: C.mute }}>{deuda.piezas} {deuda.piezas === 1 ? "pieza" : "piezas"}</T>
             </View>
-            <Lista filas={fiadas} clave={(v) => v.id} sangria={66} fila={filaVenta} />
+            <Lista filas={pagFiadas.items} clave={(v) => v.id} sangria={66} fila={filaVenta} />
+            <Paginacion p={pagFiadas} nombre="piezas" subir={false} />
           </>
         ) : null}
 
         {otras.length > 0 ? (
           <>
             <T style={{ fontFamily: F.bold, fontSize: 15, color: C.olive, marginLeft: 8 }}>{deuda ? "Compras pagadas" : "Lo que ha comprado"}</T>
-            <Lista filas={otras} clave={(v) => v.id} sangria={66} fila={filaVenta} />
+            <Lista filas={pagOtras.items} clave={(v) => v.id} sangria={66} fila={filaVenta} />
+            <Paginacion p={pagOtras} nombre="compras" subir={false} />
           </>
         ) : null}
       </Pantalla>

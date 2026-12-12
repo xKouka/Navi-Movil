@@ -1,11 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { fmtNum, fmtUsd, nombreProducto, stockDe } from "@navi/core";
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
-import { FlatList, Pressable, ScrollView, View } from "react-native";
+import { useMemo, useRef, useState } from "react";
+import { FlatList, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Buscador, Chip, Foto, Pastilla, T, Vacio } from "@/components/ui";
+import { Buscador, Chip, Foto, Paginacion, Pastilla, T, Vacio } from "@/components/ui";
 import { useCarrito } from "@/lib/carrito";
+import { usePaginas } from "@/lib/paginar";
 import { useStore } from "@/lib/store";
 import { C, F } from "@/lib/tema";
 
@@ -16,6 +17,8 @@ export default function Vender() {
   const { datos, avisar, puede } = useStore();
   const { piezas, poner } = useCarrito();
   const ins = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const ancho = (width - 32 - 16) / 2;
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<string | null>(null);
 
@@ -24,6 +27,8 @@ export default function Vender() {
   const lista = stock
     .filter((s) => (!cat || s.producto.categoria === cat) && (!q || sinTildes(`${nombreProducto(s.producto)} ${s.producto.codigo} ${s.producto.color}`).includes(sinTildes(q))))
     .sort((a, b) => Number(b.stock > 0) - Number(a.stock > 0));
+  const pag = usePaginas(lista, 10, `${cat}|${q}`);
+  const listaRef = useRef<FlatList<(typeof lista)[number]>>(null);
   const lineas = Object.entries(piezas);
   const total = lineas.reduce((t, [c, n]) => t + (datos.productos.find((p) => p.codigo === c)?.precio ?? 0) * n, 0);
   const cuantas = lineas.reduce((t, [, n]) => t + n, 0);
@@ -39,11 +44,12 @@ export default function Vender() {
   return (
     <View style={{ flex: 1, backgroundColor: C.cream }}>
       <FlatList
-        data={lista}
+        ref={listaRef}
+        data={pag.items}
         keyExtractor={(s) => s.producto.codigo}
         numColumns={2}
         columnWrapperStyle={{ gap: 16 }}
-        contentContainerStyle={{ paddingTop: ins.top + 14, paddingHorizontal: 16, paddingBottom: cuantas ? 110 : 30, gap: 14 }}
+        contentContainerStyle={{ paddingTop: ins.top + 14, paddingHorizontal: 16, paddingBottom: cuantas ? 110 : 40, gap: 14 }}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <View style={{ gap: 14, marginBottom: 2 }}>
@@ -58,6 +64,8 @@ export default function Vender() {
             </ScrollView>
           </View>
         }
+        ListFooterComponent={<Paginacion p={pag} nombre="piezas" alCambiar={() => listaRef.current?.scrollToOffset({ offset: 0, animated: false })} />}
+        ListFooterComponentStyle={{ marginTop: 6 }}
         ListEmptyComponent={<Vacio icono="search" texto={q ? `No encontré nada con «${q}».` : "No hay productos activos."} />}
         renderItem={({ item: s }) => {
           const n = piezas[s.producto.codigo] ?? 0;
@@ -68,7 +76,7 @@ export default function Vender() {
               disabled={agotado}
               onPress={() => sumar(s.producto.codigo, s.stock)}
               accessibilityLabel={`${nombreProducto(s.producto)}, ${fmtUsd(s.producto.precio)}, ${queda}`}
-              style={({ pressed }) => ({ flex: 1, backgroundColor: C.paper, borderRadius: 20, padding: 8, borderWidth: n ? 2 : 1, borderColor: n ? C.olive : C.line, opacity: pressed ? 0.88 : 1 })}
+              style={({ pressed }) => ({ flex: 1, maxWidth: ancho, backgroundColor: C.paper, borderRadius: 20, padding: 8, borderWidth: n ? 2 : 1, borderColor: n ? C.olive : C.line, opacity: pressed ? 0.88 : 1 })}
             >
               <View style={{ aspectRatio: 155 / 150, opacity: agotado ? 0.4 : 1 }}>
                 <Foto foto={s.producto.foto} size={1000} radius={14} lleno />

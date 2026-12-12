@@ -2,7 +2,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { fmtUsd, nombreProducto, stockDe, sum, type EstadoStock } from "@navi/core";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
-import { Buscador, Foto, Lista, Pantalla, Pastilla, Redondo, T, Vacio, type Icono } from "@/components/ui";
+import { Buscador, Foto, Lista, Paginacion, Pantalla, Pastilla, Redondo, T, Vacio, type Icono } from "@/components/ui";
+import { usePaginas } from "@/lib/paginar";
 import { useStore } from "@/lib/store";
 import { C, F } from "@/lib/tema";
 
@@ -24,6 +25,7 @@ export default function Stock() {
   const lista = stock
     .filter((s) => (!estado || s.estado === estado) && (!q || sinTildes(`${nombreProducto(s.producto)} ${s.producto.codigo} ${s.producto.color}`).includes(sinTildes(q))))
     .sort((a, b) => orden[a.estado] - orden[b.estado] || a.producto.codigo.localeCompare(b.producto.codigo));
+  const pag = usePaginas(lista, 12, `${estado}|${q}`);
   const tiles = [
     { n: sum(stock, (s) => Math.max(0, s.stock)), texto: "piezas en casa", fondo: C.paper, color: C.olive, icono: null as Icono | null },
     { n: stock.filter((s) => s.estado === "Reponer").length, texto: "por reponer", fondo: C.goldT, color: C.goldD, icono: "warning-outline" as Icono },
@@ -57,7 +59,7 @@ export default function Stock() {
       </View>
 
       {lista.length === 0 ? <Vacio icono="cube-outline" texto="No hay piezas con ese filtro." /> : (
-        <Lista filas={lista} clave={(s) => s.producto.codigo} sangria={72} fila={(s) => {
+        <Lista filas={pag.items} clave={(s) => s.producto.codigo} sangria={72} fila={(s) => {
           const e = ESTILO[s.estado];
           return (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12 }}>
@@ -74,6 +76,7 @@ export default function Stock() {
           );
         }} />
       )}
+      <Paginacion p={pag} nombre="piezas" />
       <T s="chico" style={{ color: C.mute, textAlign: "center", fontSize: 12 }}>Los productos y los pedidos al proveedor se editan en la computadora.</T>
     </Pantalla>
   );

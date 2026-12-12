@@ -1,12 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
-import type { ComponentProps, ReactNode } from "react";
+import { createContext, useContext, useRef, type ComponentProps, type ComponentRef, type ReactNode } from "react";
 import {
   ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { urlFoto } from "@/lib/foto";
+import { numerosDePagina, type Paginas } from "@/lib/paginar";
 import { C, F, R } from "@/lib/tema";
 
 export type Icono = ComponentProps<typeof Ionicons>["name"];
@@ -148,13 +149,62 @@ export function Hoja({ visible, titulo, onClose, children, pie }: { visible: boo
   );
 }
 
+/** Lleva la pantalla arriba; lo usa la paginación al cambiar de página. */
+const SubirCtx = createContext<(() => void) | null>(null);
+
 export function Pantalla({ children, titulo, accion }: { children: ReactNode; titulo?: string; accion?: ReactNode }) {
   const ins = useSafeAreaInsets();
+  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: C.cream }} contentContainerStyle={{ paddingTop: ins.top + 14, paddingHorizontal: 16, paddingBottom: 120, gap: 16 }} keyboardShouldPersistTaps="handled">
-      {titulo ? <Cabecera titulo={titulo} derecha={accion} /> : null}
-      {children}
-    </ScrollView>
+    <SubirCtx.Provider value={() => ref.current?.scrollTo({ y: 0, animated: false })}>
+      <ScrollView ref={ref} style={{ flex: 1, backgroundColor: C.cream }} contentContainerStyle={{ paddingTop: ins.top + 14, paddingHorizontal: 16, paddingBottom: 120, gap: 16 }} keyboardShouldPersistTaps="handled">
+        {titulo ? <Cabecera titulo={titulo} derecha={accion} /> : null}
+        {children}
+      </ScrollView>
+    </SubirCtx.Provider>
+  );
+}
+
+/**
+ * Paginación: ‹ 1 2 3 … 9 › y «1–10 de 36». No se muestra si todo cabe en una página.
+ * Al cambiar de página sube al inicio de la pantalla, salvo con `subir={false}`
+ * o si se pasa `alCambiar` (por ejemplo, para una FlatList).
+ */
+export function Paginacion({ p, nombre = "resultados", subir = true, alCambiar }: { p: Paginas; nombre?: string; subir?: boolean; alCambiar?: () => void }) {
+  const subirPantalla = useContext(SubirCtx);
+  if (p.paginas <= 1) return null;
+  const ir = (n: number) => {
+    if (n === p.pagina || n < 1 || n > p.paginas) return;
+    p.ir(n);
+    // Sube después de pintar la página nueva; si no, el salto se pierde cuando cambia el alto.
+    const accion = alCambiar ?? (subir ? subirPantalla : null);
+    if (accion) setTimeout(accion, 30);
+  };
+  const flecha = (icono: Icono, n: number, etiqueta: string) => {
+    const off = n < 1 || n > p.paginas;
+    return (
+      <Pressable onPress={() => ir(n)} disabled={off} hitSlop={6} accessibilityRole="button" accessibilityLabel={etiqueta} accessibilityState={{ disabled: off }}
+        style={({ pressed }) => [st.pag, { opacity: off ? 0.35 : pressed ? 0.7 : 1 }]}>
+        <Ionicons name={icono} size={18} color={C.olive} />
+      </Pressable>
+    );
+  };
+  return (
+    <View style={{ alignItems: "center", gap: 8, paddingTop: 2 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        {flecha("chevron-back", p.pagina - 1, "Página anterior")}
+        {numerosDePagina(p.pagina, p.paginas).map((n, i) => n === "…" ? (
+          <T key={`e${i}`} style={{ width: 18, textAlign: "center", color: C.mute }}>…</T>
+        ) : (
+          <Pressable key={n} onPress={() => ir(n)} hitSlop={4} accessibilityRole="button" accessibilityLabel={`Página ${n}`} accessibilityState={{ selected: n === p.pagina }}
+            style={({ pressed }) => [st.pag, n === p.pagina && { backgroundColor: C.olive, borderColor: C.olive }, { opacity: pressed ? 0.7 : 1 }]}>
+            <Text style={{ fontFamily: F.bold, fontSize: 14, color: n === p.pagina ? C.cream : C.olive }}>{n}</Text>
+          </Pressable>
+        ))}
+        {flecha("chevron-forward", p.pagina + 1, "Página siguiente")}
+      </View>
+      <T style={{ fontSize: 12, color: C.mute }}>{p.desde}–{p.hasta} de {p.total} {nombre}</T>
+    </View>
   );
 }
 
@@ -184,6 +234,7 @@ const st = StyleSheet.create({
   velo: { flex: 1, backgroundColor: "rgba(46,48,39,0.45)" },
   hoja: { backgroundColor: C.cream, borderTopLeftRadius: 26, borderTopRightRadius: 26, maxHeight: "88%" },
   redondo: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.paper, borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center" },
+  pag: { minWidth: 38, height: 38, paddingHorizontal: 6, borderRadius: 19, backgroundColor: C.paper, borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center" },
   lista: { backgroundColor: C.paper, borderRadius: R.card, borderWidth: 1, borderColor: C.line, overflow: "hidden" },
   hojaCab: { flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingTop: 18, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: C.line },
 });

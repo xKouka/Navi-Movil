@@ -3,7 +3,8 @@ import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { ClienteSheet } from "@/components/ClienteSheet";
-import { Avatar, Buscador, Cabecera, Chip, Fila, Lista, Pantalla, Redondo, T, Vacio } from "@/components/ui";
+import { Avatar, Buscador, Cabecera, Chip, Fila, Lista, Paginacion, Pantalla, Redondo, T, Vacio } from "@/components/ui";
+import { usePaginas } from "@/lib/paginar";
 import { useStore } from "@/lib/store";
 import { C, F } from "@/lib/tema";
 
@@ -18,6 +19,7 @@ export default function Clientes() {
   const lista = fichas.filter((f) =>
     (!q || sinTildes(`${f.cliente.nombre} ${f.cliente.telefono ?? ""} ${f.cliente.instagram ?? ""}`).includes(sinTildes(q))) &&
     (filtro === "todos" || (filtro === "deben" ? f.debe > 0 : (f.sinComprar ?? 0) >= 30)));
+  const pag = usePaginas(lista, 15, `${filtro}|${q}`);
   return (
     <Pantalla>
       <Cabecera titulo="Clientes" volver={() => router.back()} derecha={puede("clientes", "editar") ? <Redondo icono="person-add-outline" etiqueta="Nuevo cliente" onPress={() => setNuevo(true)} /> : undefined} />
@@ -28,7 +30,7 @@ export default function Clientes() {
         <Chip texto="Sin comprar 30+ días" activo={filtro === "dormidos"} onPress={() => setFiltro("dormidos")} />
       </Fila>
       {lista.length === 0 ? <Vacio icono="people-outline" texto="No hay clientes con ese filtro." /> : (
-        <Lista filas={lista} clave={(f) => f.cliente.nombre} sangria={64} fila={(f) => (
+        <Lista filas={pag.items} clave={(f) => f.cliente.nombre} sangria={64} fila={(f) => (
             <Pressable onPress={() => router.push({ pathname: "/cliente/[nombre]", params: { nombre: f.cliente.nombre } })}
               style={({ pressed }) => ({ padding: 12, opacity: pressed ? 0.7 : 1 })}>
               <Fila>
@@ -44,6 +46,7 @@ export default function Clientes() {
             </Pressable>
           )} />
       )}
+      <Paginacion p={pag} nombre="clientes" />
       <ClienteSheet visible={nuevo} onClose={() => setNuevo(false)} />
     </Pantalla>
   );

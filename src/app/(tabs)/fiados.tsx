@@ -3,7 +3,8 @@ import { antiguedad, fiadosDe, fmtBs, fmtCorta, fmtUsd, resumenCuenta, sum } fro
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
-import { Buscador, Chip, Pantalla, Pastilla, Progreso, Redondo, T, Tarjeta, Vacio } from "@/components/ui";
+import { Buscador, Chip, Paginacion, Pantalla, Pastilla, Progreso, Redondo, T, Tarjeta, Vacio } from "@/components/ui";
+import { usePaginas } from "@/lib/paginar";
 import { useStore } from "@/lib/store";
 import { C, F } from "@/lib/tema";
 import { tonoDeuda } from "@/lib/deuda";
@@ -26,6 +27,7 @@ export default function Fiados() {
   const lista = fiados
     .filter((f) => (filtro !== "abono" || f.abonado > 0) && (!q || sinTildes(f.cliente).includes(sinTildes(q))))
     .sort((a, b) => (filtro === "viejas" ? b.dias - a.dias : b.falta - a.falta));
+  const pag = usePaginas(lista, 8, `${filtro}|${q}`);
   const tel = (nombre: string) => datos.clientes.find((c) => c.nombre.toLowerCase() === nombre.toLowerCase())?.telefono;
 
   return (
@@ -66,7 +68,7 @@ export default function Fiados() {
         <Chip texto="Con abono" activo={filtro === "abono"} onPress={() => setFiltro("abono")} />
       </View>
 
-      {lista.length === 0 ? <Vacio icono="happy-outline" texto={fiados.length ? "Nadie con ese filtro." : "Nadie te debe nada."} /> : lista.map((f) => {
+      {lista.length === 0 ? <Vacio icono="happy-outline" texto={fiados.length ? "Nadie con ese filtro." : "Nadie te debe nada."} /> : pag.items.map((f) => {
         const tono = tonoDeuda(f);
         return (
           <Tarjeta key={f.cliente} style={{ padding: 14 }} onPress={() => router.push({ pathname: "/cliente/[nombre]", params: { nombre: f.cliente } })}>
@@ -92,6 +94,7 @@ export default function Fiados() {
           </Tarjeta>
         );
       })}
+      <Paginacion p={pag} nombre="clientes" />
     </Pantalla>
   );
 }
